@@ -71,7 +71,7 @@ Reglas de cardinalidad, cumplidas al 100% en el corpus:
 | Padre | Conectores |
 |---|---|
 | `branch` | N ≥ 2, y **exactamente uno** con `conditions: null` (el Else) |
-| `askQuestion` | 2 (`success`, `failure`) — o **3** si tiene tiempo límite, con `timeout` de tercero |
+| `askQuestion` | 2 (`success`, `failure`) — o **3**, con `timeout` de tercero |
 | `assignTo` | exactamente 1: `success` |
 | `dateTime` | exactamente 2: `success`, `failure` |
 | `aiAgent` | 2, 4 o 5: `success`, `failure`, `aiAgentFailureHandover`, `timeout`, `aiAgentFailureCannotAnswer` |
@@ -80,8 +80,9 @@ El Else se identifica por `conditions === null`, **no por su posición** en el a
 
 ⚠️ La regla de `askQuestion` se corrigió: la primera versión de esta skill decía
 «exactamente 2» y marcaba como roto un workflow que estaba bien. El tercer conector
-(`timeout`, llamado «Failure: Timeout») aparece cuando la pregunta lleva
-`data.timeout`, y es la rama por la que se sale si la persona no contesta a tiempo.
+(`timeout`, llamado «Failure: Timeout») es la rama por la que se sale si la persona
+no contesta a tiempo. Ojo: `data.timeout` va **siempre**, también con 2 conectores
+(la interfaz pone 7 días), así que no sirve para saber cuántos hay.
 
 ⚠️ **Trampa:** en `sendMessage`, `data.connectors` es **siempre `[]`** aunque el
 paso tenga un hijo real por `parentId`. Es vestigial. Emítelo vacío.
@@ -189,7 +190,7 @@ rama   = wf.branch(saludo, "¿Es de organización?")
 # Rama con condición
 si = wf.condicion(rama, "Es de ACME",
                   campo="lastIncomingMessage", operador="contains", valor="ACME")
-wf.etiqueta(si, agregar=["ACME"])
+wf.etiqueta(si, agregar=[50002])   # el ID numérico de la etiqueta, no su nombre
 
 # Rama Else (obligatoria, una por branch)
 otro = wf.otherwise(rama)
@@ -241,9 +242,8 @@ Sé honesto con estos límites en vez de inventar:
   `responseMap: []` y `saveResponse.variable: null`. **No se sabe** cómo se
   serializan las cabeceras ni el mapeo de la respuesta a variables. Si lo
   necesitas: configúralo a mano en la interfaz, exporta y mira el resultado.
-- No observados: `status: "draft"`, quitar etiqueta vía `removeTag`, asignar a un
-  equipo, desasignar, abrir conversación, y los triggers `messageReceived` /
-  `contactCreated` / `webhook`.
+- No observados: `status: "draft"`, quitar etiqueta vía `removeTag`, abrir
+  conversación, y los triggers `messageReceived` / `contactCreated` / `webhook`.
 - Se desconoce qué hace el importador si el `id` raíz ya existe en el espacio. Por
   precaución, el constructor genera siempre un `id` nuevo.
 

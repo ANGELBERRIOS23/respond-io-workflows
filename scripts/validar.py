@@ -90,6 +90,8 @@ def validar(datos: dict) -> tuple[list[str], list[str]]:
             errores.append(f"El trigger debe tener id entero 1, tiene {t.get('id')!r}.")
         if t.get("parentId") != -1:
             errores.append(f"El trigger debe tener parentId -1, tiene {t.get('parentId')!r}.")
+        if not (t.get("data") or {}).get("type"):
+            errores.append("El trigger no dice de qué tipo es (`data.type`).")
         if "name" in t:
             avisos.append("El trigger no suele llevar `name`.")
         hijos = [p for p in pasos if p.get("parentId") == 1]

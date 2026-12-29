@@ -51,7 +51,8 @@ def describir(paso: dict) -> str:
 
     if tipo == "askQuestion":
         pregunta = (data.get("question") or {}).get("text", "")
-        destino = (data.get("saveAnswer") or {}).get("field")
+        guardar = data.get("saveResponse") or {}
+        destino = guardar.get("field") or guardar.get("variable")
         extra = f" → guarda en «{destino}»" if destino else ""
         return f'❓ Preguntar: "{recorta(pregunta)}"{extra}'
 
@@ -83,7 +84,7 @@ def describir(paso: dict) -> str:
     if tipo == "assignTo":
         if data.get("assignTo") == "unassign":
             return "👤 Quitar la asignación"
-        if data.get("assignTo") == "team":
+        if data.get("assignTo") == "teamUser":
             return f"👥 Asignar al equipo {data.get('teamId')}"
         return f"👤 Asignar al usuario {data.get('userId')}"
 

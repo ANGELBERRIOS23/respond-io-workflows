@@ -1236,7 +1236,7 @@ Y el más completo (todos los campos de contacto):
 5. Cero huérfanos: todo `parentId` string existe como `id` en el mismo array.
 6. `trigger` tiene exactamente 1 hijo.
 7. `branch` tiene ≥2 `branchConnector` hijos y **exactamente uno con `conditions: null`**.
-8. `askQuestion` tiene exactamente 2 conectores en orden `success`, `failure`.
+8. `askQuestion` tiene 2 conectores en orden `success`, `failure`, o 3 si se suma `timeout` (ver el anexo).
 9. `assignTo` tiene exactamente 1 conector `success`.
 10. `dateTime` tiene exactamente 2 conectores `success`, `failure`.
 11. `sendMessage.data.connectors` es **siempre `[]`**, aunque tenga hijo.
@@ -1575,8 +1575,8 @@ def validate(wf: dict) -> list[str]:
             if len(ch) < 2:   errs.append(f"{s['id']}: branch necesita >= 2 conectores")
         if t == "askQuestion":
             ct = [by_id[c]["data"]["connectorType"] for c in d["connectors"]]
-            if ct != ["success", "failure"]:
-                errs.append(f"{s['id']}: askQuestion requiere [success, failure]")
+            if ct not in (["success", "failure"], ["success", "failure", "timeout"]):
+                errs.append(f"{s['id']}: askQuestion requiere [success, failure] (+ timeout)")
         if t in ("jumpTo", "triggerWorkflow", "closeConversation") and ch:
             errs.append(f"{s['id']} ({t}): es terminal, no admite hijos")
         if t == "jumpTo":
@@ -1822,8 +1822,9 @@ aparece un caso de **3**, y la regla anterior marcaba ese workflow como roto:
 | 2 (15 casos) | `success`, `failure` | «Success», «Failure: Invalid» |
 | 3 (1 caso) | + `timeout` | «Failure: Timeout» |
 
-**El tercero aparece cuando hay `data.timeout`.** Es la rama por la que se sale si
-la persona no contesta a tiempo.
+**El tercero es la rama por la que se sale si la persona no contesta a tiempo.** No
+depende de que exista `data.timeout`: ese campo va siempre, también en las preguntas
+de 2 conectores (con `{"value": 7, "unit": "days"}`).
 
 ### Estructura de la pregunta
 
@@ -1833,14 +1834,14 @@ Distinta de lo que supuso la primera pasada — no hay `answerType` ni `saveAnsw
 "question": {
   "type": "text" | "multiple" | "number",
   "text": "…",
-  "options": ["…"]          // solo con type: "multiple"
+  "options": ["…"]          // siempre presente; [] si no es "multiple"
 },
 "saveResponse": {
   "field": "firstName" | null,   // campo de contacto donde se guarda
   "variable": "Respuesta" | null,// variable de workflow
   "tag": false                   // [INF] guardar la respuesta como etiqueta
 },
-"timeout": {"value": 1, "unit": "seconds"}   // opcional
+"timeout": {"value": 7, "unit": "days"}      // siempre presente
 ```
 
 `field` y `variable` son independientes: se puede guardar en un campo de contacto,

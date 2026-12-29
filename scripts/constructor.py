@@ -82,7 +82,9 @@ class Workflow:
         self._contadores: dict[str, int] = {}
 
         # El trigger es el único nodo con id entero 1, parentId -1 y sin `name`.
-        self._pasos.append({"id": 1, "parentId": -1, "type": "trigger", "data": {}})
+        # Manual por defecto; se cambia con disparador(). Nunca se exporta vacío.
+        self._pasos.append({"id": 1, "parentId": -1, "type": "trigger",
+                            "data": {"type": "manualTrigger"}})
 
     # ── infraestructura ──────────────────────────────────────────────────────
 
@@ -245,13 +247,14 @@ class Workflow:
         pid = self._nuevo_id()
         tipos = list(CONECTORES["askQuestion"])
         if espera:
-            # El tercer conector solo existe si hay tiempo límite.
+            # La rama «no contestó a tiempo».
             tipos.append(("timeout", "Failure: Timeout"))
         conectores = self._conectores_de(pid, tipos, "askQuestionConnector")
 
-        pregunta: dict[str, Any] = {"type": tipo, "text": texto}
-        if opciones:
-            pregunta["options"] = list(opciones)
+        # `options` va siempre, aunque sea [] en las preguntas abiertas.
+        pregunta: dict[str, Any] = {
+            "type": tipo, "text": texto, "options": list(opciones or []),
+        }
 
         data: dict[str, Any] = {
             "connectors": conectores,
@@ -262,11 +265,11 @@ class Workflow:
                 "tag": False,
             },
         }
-        if espera:
-            valor, unidad = espera
-            if unidad not in ("seconds", "minutes", "hours", "days"):
-                raise ErrorDeWorkflow(f"Unidad de espera no válida: {unidad}")
-            data["timeout"] = {"value": valor, "unit": unidad}
+        # `timeout` también va siempre: 7 días es lo que pone la interfaz.
+        valor, unidad = espera or (7, "days")
+        if unidad not in ("seconds", "minutes", "hours", "days"):
+            raise ErrorDeWorkflow(f"Unidad de espera no válida: {unidad}")
+        data["timeout"] = {"value": valor, "unit": unidad}
 
         padre = self._ultimo if padre is None else padre
         self._validar_padre(padre)
@@ -600,16 +603,19 @@ class Workflow:
     # ── saltos ───────────────────────────────────────────────────────────────
 
     def saltar_a(self, destino: str, padre: Any = None,
-                 nombre: str | None = None) -> str:
-        """Salta a otro paso del MISMO workflow. Terminal."""
-        return self._paso("jumpTo", {"stepId": destino}, padre, nombre, "Jump To")
+                 nombre: str | None = None, *, max_saltos: int = 1) -> str:
+        """
+        Salta a otro paso del MISMO workflow. Terminal.
+
+        `max_saltos` es el tope de repeticiones, para no caer en un bucle infinito.
+        """
+        return self._paso("jumpTo", {"stepId": destino, "maxJumps": max_saltos},
+                          padre, nombre, "Jump To")
 
     def ir_a_workflow(self, workflow_id: int, step_id: str | None = None,
                       padre: Any = None, nombre: str | None = None) -> str:
-        """Salta a otro workflow. Terminal."""
-        data: dict[str, Any] = {"workflowId": workflow_id}
-        if step_id:
-            data["stepId"] = step_id
+        """Salta a otro workflow; sin `step_id`, entra por su disparador. Terminal."""
+        data: dict[str, Any] = {"workflowId": workflow_id, "stepId": step_id}
         return self._paso("triggerWorkflow", data, padre, nombre, "Trigger Workflow")
 
     def esperar(self, valor: int, unidad: str = "minutes", padre: Any = None,
@@ -708,8 +714,13 @@ class Workflow:
             "updatedAt": ahora_ms,
             "createdBy": self.created_by,
             "createdAt": self.created_at,
+            # Espejo de los pasos `triggerWorkflow`; `toStepId` se omite si es null.
             "connectedToWorkflows": [
-                {"workflowId": p["data"]["workflowId"]}
+                {
+                    "workflowId": p["data"]["workflowId"],
+                    "fromStepId": p["id"],
+                    **({"toStepId": p["data"]["stepId"]} if p["data"]["stepId"] else {}),
+                }
                 for p in self._pasos if p["type"] == "triggerWorkflow"
             ],
             "settings": self.settings,
