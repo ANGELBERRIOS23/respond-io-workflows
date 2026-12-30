@@ -31,7 +31,8 @@ Namespaces observados y su frecuencia:
 | `addGoogleSheetRow.data.rowValues[]` | sí (el uso más denso) |
 | `httpRequest.data.body` | sí |
 | `closeConversation.data.summary` | sí |
-| `updateContactField.data.contactFieldValue` | **[INF]** — soportado, no observado con `{{}}` en el corpus |
+| `updateContactField.data.contactFieldValue` | sí (varias variables en un mismo valor) |
+| `sendConversionsApiEvent.data.payload.*` | sí |
 | `httpRequest.data.url` | **[INF]** — no observado con `{{}}` |
 | `branchConnector` … `value` | **[NO-OBS]** — nunca se vio `{{}}` dentro de una condición |
 
@@ -185,3 +186,22 @@ Del workflow de reparto por turnos, que está en uso:
 
 Es la misma idea que «insistir y escalar», pero resuelta dentro del workflow. Vale
 la pena conocerlo antes de reimplementarlo por fuera.
+
+## `$clicktochat.*` — datos del anuncio
+
+Solo existen en flujos con el disparador `ctcAds`. **La API pública de contactos y mensajes no los
+entrega**, así que si los quieres conservar hay que copiarlos a un campo del contacto en ese momento:
+
+```json
+{"id": "b7c8d9", "parentId": 1, "type": "updateContactField", "name": "Guardar el anuncio",
+ "data": {"contactField": "origen_anuncio",
+          "contactFieldValue": "ad:{{$clicktochat.ad_id}} fecha:{{$clicktochat.ad_timestamp}} nombre:{{$clicktochat.ad_name}}"}}
+```
+
+| Observadas en un flujo publicado **[OBS]** | Otras que lista la ayuda oficial |
+|---|---|
+| `ad_id`, `ad_name`, `ad_timestamp` | `ad_first_incoming_message`, `ad_ad_url`, `ad_reference` |
+| `ad_channel_type`, `ad_contact_type` | `ad_channel_id`, `ad_status`, `ad_objective` |
+| `ad_adset_id`, `ad_campaign_id`, `ad_campaign_name` | `ad_adset_name`, `ad_optimization_goal`, `ad_destination_type` |
+
+Pueden venir vacías. Usa el ID como clave; el nombre cambia y sirve solo para leerlo.

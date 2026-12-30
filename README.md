@@ -10,8 +10,9 @@ Los scripts funcionan solos, sin Claude. Solo necesitan Python 3.9 o más recien
 
 - **Construye** el JSON desde Python: mensajes, preguntas, ramas, etiquetas, campos, horarios, asignación a una persona o a un equipo, esperas y saltos. Se encarga de los IDs y de los nodos conector, que es lo que más se rompe a mano.
 - **Valida** un JSON antes de importarlo y dice qué está mal y en qué paso. El importador de respond.io suele contestar solo «Esquema JSON no válido».
+- **Cubre los anuncios de Meta**: el disparador de clic a chat, las variables del anuncio y el paso de Conversions API.
 - **Explica** un workflow exportado como un árbol legible, o saca solo sus mensajes o sus enlaces.
-- **Documenta el formato**: 21 tipos de paso, disparadores, variables y condiciones.
+- **Documenta el formato**: 22 tipos de paso, disparadores, variables y condiciones.
 
 ## Instalación
 
@@ -103,12 +104,12 @@ python3 scripts/explicar.py bienvenida.json --enlaces    # solo las URLs
 
 ## Lo que todavía no se sabe
 
-El formato no tiene documentación oficial. Lo que hay aquí sale de analizar 1.322 pasos de 17 workflows reales, exportados desde la interfaz. En las referencias, lo que se vio en un archivo va marcado **[OBS]**, lo deducido **[INF]** y lo que nunca apareció **[NO-OBS]**.
+El formato no tiene documentación oficial. Lo que hay aquí sale de analizar 1.322 pasos de 17 workflows reales, exportados desde la interfaz, más otra revisión de 29 exports en diciembre de 2026. En las referencias, lo que se vio en un archivo va marcado **[OBS]**, lo deducido **[INF]** y lo que nunca apareció **[NO-OBS]**.
 
 Falta confirmar, entre otras cosas:
 
 - cómo se guardan las cabeceras y la respuesta de `httpRequest`;
-- cómo se quita una etiqueta;
+- cómo se guarda el disparador de anuncios cuando se eligen anuncios concretos;
 - qué pasa al importar un workflow cuyo ID ya existe (el constructor siempre genera uno nuevo).
 
 Si tienes una exportación que lo aclare, abre un *issue* con el paso, sin datos reales.
@@ -117,7 +118,7 @@ Si tienes una exportación que lo aclare, abre un *issue* con el paso, sin datos
 
 ```
 SKILL.md                 Las instrucciones que lee Claude
-reference/nodos.md       Los 21 tipos de paso, campo por campo
+reference/nodos.md       Los 22 tipos de paso, campo por campo
 reference/triggers.md    Los disparadores
 reference/variables.md   Variables y condiciones
 reference/http.md        El paso httpRequest

@@ -19,7 +19,7 @@ programa. Lo único que existe es **exportar e importar JSON** desde la interfaz
 (Workflows → ⋯ → Export / Import). Esta skill sirve para producir ese JSON.
 
 Todo lo de aquí sale de analizar **1.322 pasos reales** repartidos en 17 workflows
-de producción, exportados desde la propia interfaz en dos espacios distintos. Lo marcado **[INF]** es
+de producción, más 29 exports revisados en diciembre de 2026, sacados desde la propia interfaz en dos espacios distintos. Lo marcado **[INF]** es
 deducción, no observación.
 
 ## Anatomía en 30 segundos
@@ -77,6 +77,7 @@ Reglas de cardinalidad, cumplidas al 100% en el corpus:
 | `aiAgent` | 2, 4 o 5: `success`, `failure`, `aiAgentFailureHandover`, `timeout`, `aiAgentFailureCannotAnswer` |
 
 El Else se identifica por `conditions === null`, **no por su posición** en el array.
+**Déjale el nombre `Else`**: rebautizado, la interfaz lo abrió como una rama sin condición, en rojo.
 
 ⚠️ La regla de `askQuestion` se corrigió: la primera versión de esta skill decía
 «exactamente 2» y marcaba como roto un workflow que estaba bien. El tercer conector
@@ -92,7 +93,7 @@ paso tenga un hijo real por `parentId`. Es vestigial. Emítelo vacío.
 `jumpTo`, `triggerWorkflow` y `closeConversation` **no admiten hijo**. Si les
 cuelgas algo, el flujo queda mal formado.
 
-## Los 21 tipos de nodo
+## Los 22 tipos de nodo
 
 | Tipo | Para qué |
 |---|---|
@@ -112,6 +113,7 @@ cuelgas algo, el flujo queda mal formado.
 | `dateTime` + `dateTimeConnector` | Horario comercial / fecha ([ver abajo](#horarios)) |
 | `wait` | Esperar |
 | `aiAgent` + `aiAgentConnector` | Agente de IA nativo |
+| `sendConversionsApiEvent` | Avisarle a Meta de un lead o una compra ([ver abajo](#anuncios-de-meta)) |
 
 Configuración campo a campo y ejemplos literales: `reference/nodos.md`.
 
@@ -162,6 +164,32 @@ interpola.
 {{$assignee.name}}    ← su nombre
 ```
 Catálogo completo en `reference/variables.md`.
+
+## Anuncios de Meta
+
+```python
+# 1. Guardar de qué anuncio vino. La API no entrega este dato después.
+wf.disparador("ctcAds")                              # «All ads»
+wf.campo("origen_anuncio", "ad:{{$clicktochat.ad_id}} nombre:{{$clicktochat.ad_name}}")
+
+# 2. Avisarle a Meta. Los IDs salen de exportar un flujo que ya tenga el paso.
+wf.conversion_meta("LeadSubmitted", integracion=40001, negocio="100000000000001",
+                   datasets={"whatsapp": {"id": "…", "datasetId": "…", "name": "…"}})
+```
+
+- Por WhatsApp solo se acepta **un evento por clic, dentro de 7 días**. Dos flujos que avisen de la
+  misma persona se pueden estorbar.
+- `Purchase` con un monto fijo falsea el retorno: usa el monto real o `LeadSubmitted`.
+- Manda datos personales a un tercero: confirma con el dueño de la cuenta antes de publicarlo.
+
+Si no tienes los IDs, deja el paso para agregarlo en la interfaz en vez de inventarlos.
+
+## Después de importar
+
+1. El flujo entra como **borrador**, aunque el JSON diga `published`.
+2. Los campos de contacto y las etapas que use tienen que existir **antes**.
+3. Para saber si algo está activo, **exporta y mira `status`**: `draft` (nunca publicado), `published` o
+   `stopped`. Revisa también si ya hay otro flujo haciendo lo mismo.
 
 ## Límites de plan
 
@@ -242,8 +270,8 @@ Sé honesto con estos límites en vez de inventar:
   `responseMap: []` y `saveResponse.variable: null`. **No se sabe** cómo se
   serializan las cabeceras ni el mapeo de la respuesta a variables. Si lo
   necesitas: configúralo a mano en la interfaz, exporta y mira el resultado.
-- No observados: `status: "draft"`, quitar etiqueta vía `removeTag`, abrir
-  conversación, y los triggers `messageReceived` / `contactCreated` / `webhook`.
+- No observados: abrir conversación, los triggers `messageReceived` / `contactCreated`, y
+  `ctcAds` con anuncios elegidos en vez de «All ads».
 - Se desconoce qué hace el importador si el `id` raíz ya existe en el espacio. Por
   precaución, el constructor genera siempre un `id` nuevo.
 
@@ -251,7 +279,7 @@ Sé honesto con estos límites en vez de inventar:
 
 | Archivo | Contenido |
 |---|---|
-| `reference/nodos.md` | Los 21 tipos con su `data` y ejemplos reales |
+| `reference/nodos.md` | Los 22 tipos con su `data` y ejemplos reales |
 | `reference/triggers.md` | Tipos de trigger y su configuración |
 | `reference/variables.md` | Sintaxis e inventario de variables |
 | `reference/http.md` | `httpRequest` a fondo y sus límites |

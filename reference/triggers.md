@@ -6,7 +6,7 @@ Cómo arranca un workflow.
 
 Un solo step `trigger` por workflow, `id: 1`, `parentId: -1`, **sin `name`**.
 
-### 4.1 Tipos observados (4 de N)
+### 4.1 Tipos observados en el primer corpus (los demás, de §4.6 en adelante)
 
 | `data.type` | n | Campos de `data` |
 |---|---:|---|
@@ -15,8 +15,9 @@ Un solo step `trigger` por workflow, `id: 1`, `parentId: -1`, **sin `name`**.
 | `conversationOpened` | 2 | `type`, `conditions`, `oncePerContact` |
 | `shortcut` | 1 | `type`, `icon`, `name`, `description`, `fields` |
 
-**[NO-OBS]**: `messageReceived` / `conversationClosed` / `contactCreated` / `contactTagAdded` /
-`webhook` / `conversationAssigned`. Existen en el producto pero no en este corpus.
+Después aparecieron `conversationClosed` (§4.6), `ctcAds` (§4.8), `lifecycleUpdated` (§4.9) e
+`incomingWebhook` (§4.10). **[NO-OBS]**: `messageReceived` / `contactCreated` / `contactTagAdded` /
+`conversationAssigned`.
 
 ### 4.2 `contactFieldUpdated`
 
@@ -138,3 +139,64 @@ las dos a la vez para decir «la abrió un agente y no fue la persona»:
 ⚠️ Fíjate en `field`: **`null` en la primera condición y `""` en la segunda**, en
 el mismo objeto. Está así en el export oficial, así que ambos valen y no hay que
 normalizarlos.
+
+---
+
+# Añadido en diciembre de 2026 (exports propios y ayuda oficial)
+
+## 4.8 `ctcAds` — anuncios de clic a chat (Click-to-Chat Ads)  **[OBS]**
+
+```json
+{"id": 1, "parentId": -1, "type": "trigger",
+ "data": {"type": "ctcAds", "adAccount": {}, "adsSelectionType": "all", "botIntegrationId": null}}
+```
+
+- Así sale un flujo publicado con **«All ads»**: `adAccount` vacío y `botIntegrationId` en `null`. No
+  lleva `conditions` ni `oncePerContact`.
+- La forma con anuncios elegidos («Selected ads») es **[NO-OBS]**. Configúrala en la interfaz.
+- «All ads» incluye los anuncios actuales y los futuros. Solo aparecen los creados en Meta Ads
+  Manager, no los que nacen de «promocionar». Canales: WhatsApp, Instagram y Messenger.
+- Es el único disparador que llena las variables `{{$clicktochat.*}}` (ver `variables.md`).
+- Corre a la vez que otros flujos que también arranquen con esa conversación; no los reemplaza.
+
+## 4.9 `lifecycleUpdated` — cambio de etapa del ciclo de vida  **[OBS]**
+
+```json
+{"id": 1, "parentId": -1, "type": "trigger",
+ "data": {"type": "lifecycleUpdated", "selectionMode": "selected", "lifecycleIds": [1000001],
+          "onStageRemoved": false, "oncePerContact": false}}
+```
+
+- `lifecycleIds`: IDs numéricos de las etapas. **La API pública solo devuelve el nombre de la etapa, no
+  su ID**, así que con el JSON no se sabe cuál es: hay que verla en la interfaz.
+- `onStageRemoved`: también dispara cuando la etapa se borra del contacto.
+- «All Stages» existe en la interfaz; su `selectionMode` es **[NO-OBS]**.
+
+## 4.10 `incomingWebhook`  **[OBS]**
+
+```json
+{"id": 1, "parentId": -1, "type": "trigger",
+ "data": {"type": "incomingWebhook", "webhookURL": "https://…",
+          "contactIdentifier": {"identifierType": "contactId", "key": "$.contactId"},
+          "requestMappings": []}}
+```
+
+- `key` es la ruta dentro del cuerpo que llega. `requestMappings` con datos es **[NO-OBS]**.
+- ⚠️ **`webhookURL` funciona como una llave**: quien la tenga puede disparar el flujo. No la publiques.
+
+## 4.11 Más valores de `category: "source"`
+
+`ctc_ads` = la conversación la abrió un anuncio de clic a chat. Se combina con `$or`:
+
+```json
+{"$or": [{"category": "source", "field": null, "operator": "isEqualTo", "value": "contact"},
+         {"category": "source", "field": "", "operator": "isEqualTo", "value": "ctc_ads"}]}
+```
+
+## 4.12 Lo que conviene saber de `contactFieldUpdated`
+
+- **Crea el campo antes de importar.** Con el campo ya creado, el import lo dejó elegido. **[OBS]**
+- No dispara cuando el contacto se crea o se importa. La ayuda no aclara si dispara con un cambio
+  hecho por la API: pruébalo antes de depender de eso.
+- La ayuda ubica «Trigger once per contact» en los ajustes avanzados de todos los disparadores menos
+  el manual, pero en la interfaz no siempre aparece. En el JSON es `oncePerContact`.

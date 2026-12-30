@@ -34,7 +34,14 @@ def describir(paso: dict) -> str:
     nombre = paso.get("name", "")
 
     if tipo == "trigger":
-        return "▶ INICIO"
+        detalle = {
+            "contactFieldUpdated": f"cambia el campo «{data.get('contactField')}»",
+            "lifecycleUpdated": f"cambia a la etapa {data.get('lifecycleIds')}",
+            "ctcAds": ("entra por cualquier anuncio" if data.get("adsSelectionType") == "all"
+                       else "entra por anuncios elegidos"),
+            "incomingWebhook": "llega un webhook",
+        }.get(data.get("type"))
+        return f"▶ INICIO ({detalle})" if detalle else "▶ INICIO"
 
     if tipo == "sendMessage":
         payload = (data.get("payload") or [{}])[0]
@@ -102,6 +109,15 @@ def describir(paso: dict) -> str:
 
     if tipo == "httpRequest":
         return f"🌐 HTTP {data.get('method','?')} {data.get('url','?')}"
+
+    if tipo == "sendConversionsApiEvent":
+        evento = data.get("event") or {}
+        compra = (f" de {evento.get('value')} {evento.get('currency')}"
+                  if evento.get("name") == "Purchase" else "")
+        canales = [c for c, v in (data.get("datasets") or {}).items() if v]
+        manda = [k for k, v in (data.get("payload") or {}).items() if v]
+        return (f"📈 Avisar a Meta: {evento.get('name')}{compra} "
+                f"[{', '.join(canales)}] con {', '.join(manda)}")
 
     if tipo == "addGoogleSheetRow":
         return "📊 Añadir fila a Google Sheets"

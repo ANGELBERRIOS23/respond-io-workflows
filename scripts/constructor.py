@@ -394,6 +394,52 @@ class Workflow:
             padre, nombre, "Update Contact Field",
         )
 
+    # Qué dato del contacto va en cada clave de Meta. El export lleva siempre las 10.
+    _DATOS_META = {
+        "email": "{{$contact.email}}", "phoneNumber": "{{$contact.phone}}",
+        "firstName": "{{$contact.firstname}}", "lastName": "{{$contact.lastname}}",
+        "country": "{{$contact.country}}", "gender": None, "dob": None,
+        "state": None, "city": None, "zipCode": None,
+    }
+
+    def conversion_meta(self, evento: str = "LeadSubmitted", padre: Any = None, *,
+                        integracion: int, negocio: str, datasets: dict,
+                        datos: Iterable[str] = ("email", "phoneNumber"),
+                        monto: str | None = None, moneda: str = "",
+                        nombre: str | None = None) -> str:
+        """
+        Le avisa a Meta por la Conversions API.
+
+        `evento`: `"LeadSubmitted"` («Lead generated») o `"Purchase"`, que exige
+        `monto` y `moneda`. `datasets` lleva `whatsapp`, `facebook` o `instagram`
+        tal como salen al exportar un flujo que ya tenga este paso. `datos` dice
+        qué se manda del contacto; por defecto, solo correo y teléfono.
+        """
+        if evento not in ("LeadSubmitted", "Purchase"):
+            raise ErrorDeWorkflow(
+                f"Evento desconocido: {evento!r}. Son `LeadSubmitted` o `Purchase`.")
+        if evento == "Purchase" and not (monto and moneda):
+            raise ErrorDeWorkflow("`Purchase` necesita `monto` y `moneda`.")
+        canales = ("whatsapp", "facebook", "instagram")
+        if not any(datasets.get(c) for c in canales) or set(datasets) - set(canales):
+            raise ErrorDeWorkflow(f"`datasets` necesita al menos uno de {canales}.")
+        datos = list(datos)
+        malos = [d for d in datos if not self._DATOS_META.get(d)]
+        if malos or not datos:
+            raise ErrorDeWorkflow(
+                f"`datos` admite {[k for k, v in self._DATOS_META.items() if v]}; llegó {datos}.")
+        return self._paso(
+            "sendConversionsApiEvent",
+            {
+                "botIntegrationId": integracion, "businessId": str(negocio),
+                "datasets": {c: datasets.get(c) for c in canales},
+                "event": {"name": evento, "currency": moneda, "value": str(monto or "")},
+                "payload": {k: v if k in datos else None for k, v in self._DATOS_META.items()},
+                "connectors": [],
+            },
+            padre, nombre, "Send Conversions API Event",
+        )
+
     def comentario(self, texto: str, padre: Any = None,
                    nombre: str | None = None) -> str:
         """Comentario interno. Menciona agentes con {{@user.1003}}."""
@@ -435,6 +481,7 @@ class Workflow:
 
     def disparador(self, tipo: str, *, campo: str | None = None,
                    condiciones: list[dict] | None = None,
+                   etapas: Iterable[int] | None = None,
                    una_vez_por_contacto: bool = False) -> None:
         """
         Configura el disparador (el nodo id=1), con la forma correcta para su tipo.
@@ -446,8 +493,29 @@ class Workflow:
 
         `source` es la categoría más útil: `contact` (lo abrió la persona),
         `user` (un agente) y `ai_agent` (el agente de IA de respond.io).
+
+        `ctcAds` sale con «All ads». `lifecycleUpdated` necesita `etapas`, los
+        IDs numéricos de las etapas.
         """
         data: dict[str, Any] = {"type": tipo}
+        if tipo == "ctcAds":
+            self._pasos[0]["data"] = {
+                "type": tipo, "adAccount": {}, "adsSelectionType": "all",
+                "botIntegrationId": None,
+            }
+            return
+        if tipo == "lifecycleUpdated":
+            ids = list(etapas or [])
+            if not ids or not all(type(e) is int for e in ids):
+                raise ErrorDeWorkflow(
+                    "`lifecycleUpdated` necesita `etapas` con los IDs numéricos. "
+                    "La API solo da el nombre: exporta un flujo que ya la use."
+                )
+            self._pasos[0]["data"] = {
+                "type": tipo, "selectionMode": "selected", "lifecycleIds": ids,
+                "onStageRemoved": False, "oncePerContact": una_vez_por_contacto,
+            }
+            return
         if tipo in self._COND_OBJETO:
             data["conditions"] = {"$and": list(condiciones or [])} if condiciones else {"$and": []}
         else:

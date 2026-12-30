@@ -98,6 +98,10 @@ def validar(datos: dict) -> tuple[list[str], list[str]]:
         if len(hijos) != 1:
             errores.append(f"El trigger debe tener 1 hijo, tiene {len(hijos)}.")
 
+        if (t.get("data") or {}).get("type") == "lifecycleUpdated" \
+                and not (t.get("data") or {}).get("lifecycleIds"):
+            avisos.append("El trigger `lifecycleUpdated` no trae `lifecycleIds`.")
+
     for p in pasos:
         if p.get("type") == "trigger":
             continue
@@ -130,10 +134,21 @@ def validar(datos: dict) -> tuple[list[str], list[str]]:
             elses = [c for c in conectores if (c.get("data") or {}).get("conditions") is None]
             if len(conectores) < 2:
                 errores.append(f"El branch «{nombre}» tiene {len(conectores)} rama(s); mínimo 2.")
-            if len(elses) != 1:
+            if len(elses) > 1:
                 errores.append(
                     f"El branch «{nombre}» tiene {len(elses)} ramas Else "
                     "(conditions: null); debe tener exactamente 1."
+                )
+            elif not elses:
+                # respond.io deja publicarlo, pero quien no cuadre no sigue.
+                avisos.append(
+                    f"El branch «{nombre}» no tiene Else: si ninguna rama cuadra, "
+                    "el contacto se queda ahí."
+                )
+            elif elses[0].get("name") != "Else":
+                avisos.append(
+                    f"El Else de «{nombre}» se llama «{elses[0].get('name')}». Déjalo como "
+                    "«Else» o la interfaz puede abrirlo como una rama sin condición."
                 )
             declarados = set(data.get("connectors") or [])
             reales = {c.get("id") for c in conectores}
@@ -185,6 +200,22 @@ def validar(datos: dict) -> tuple[list[str], list[str]]:
                     f"«{nombre}»: las etiquetas van por ID numérico, no por nombre "
                     f"({valores})."
                 )
+
+        if tipo == "sendConversionsApiEvent":
+            evento = data.get("event") or {}
+            if not any((data.get("datasets") or {}).values()):
+                errores.append(f"«{nombre}» no tiene WhatsApp, página ni Instagram elegido.")
+            if not any((data.get("payload") or {}).values()):
+                errores.append(f"«{nombre}» no manda ningún dato del contacto; Meta pide al menos uno.")
+            if evento.get("name") == "Purchase":
+                valor = str(evento.get("value") or "")
+                if not valor or not evento.get("currency"):
+                    errores.append(f"«{nombre}»: Purchase necesita monto y moneda.")
+                elif "{{" not in valor:
+                    avisos.append(
+                        f"«{nombre}» manda siempre la misma compra de {valor} "
+                        f"{evento['currency']}: el retorno que muestre Meta no será real."
+                    )
 
         if tipo == "httpRequest":
             avisos.append(

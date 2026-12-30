@@ -71,6 +71,65 @@ class Forma(unittest.TestCase):
             wf.a_dict()
 
 
+class AnunciosDeMeta(unittest.TestCase):
+    CUENTA = {"integracion": 40001, "negocio": "100000000000001",
+              "datasets": {"whatsapp": {"id": "2", "datasetId": "3", "name": "Principal"}}}
+
+    def flujo(self, *a, **k):
+        wf = Workflow("Prueba", created_by=1001)
+        wf.disparador("ctcAds")
+        wf.conversion_meta(*a, **{**self.CUENTA, **k})
+        return wf.a_dict()
+
+    def test_disparador_de_anuncios_y_de_etapa(self):
+        d = self.flujo()
+        self.assertEqual(paso(d, "trigger")["data"], {
+            "type": "ctcAds", "adAccount": {}, "adsSelectionType": "all", "botIntegrationId": None})
+        self.assertIn("cualquier anuncio", describir(paso(d, "trigger")))
+        wf = Workflow("Prueba", created_by=1001)
+        with self.assertRaises(ErrorDeWorkflow):
+            wf.disparador("lifecycleUpdated", etapas=["Venta cerrada"])
+        wf.disparador("lifecycleUpdated", etapas=[1000001])
+        self.assertEqual(wf._pasos[0]["data"]["lifecycleIds"], [1000001])
+
+    def test_aviso_de_lead(self):
+        d = self.flujo()
+        self.assertEqual(validar(d), ([], []))
+        data = paso(d, "sendConversionsApiEvent")["data"]
+        self.assertEqual(len(data["payload"]), 10)
+        self.assertEqual([k for k, v in data["payload"].items() if v], ["email", "phoneNumber"])
+        self.assertIsNone(data["datasets"]["facebook"])
+
+    def test_compra_con_monto_fijo_avisa(self):
+        errores, avisos = validar(self.flujo("Purchase", monto="500", moneda="USD"))
+        self.assertEqual(errores, [])
+        self.assertIn("500 USD", avisos[0])
+        self.assertEqual(validar(self.flujo("Purchase", monto="{{$contact.monto}}", moneda="GTQ")), ([], []))
+        for malo in ({"evento": "Purchase"}, {"evento": "Compra"}, {"datasets": {}}, {"datos": ["dob"]}):
+            with self.assertRaises(ErrorDeWorkflow):
+                self.flujo(**malo)
+
+
+class Else(unittest.TestCase):
+    def rama(self, nombre="Else"):
+        wf = Workflow("Prueba", created_by=1001)
+        r = wf.branch()
+        wf.condicion(r, "Hay dato", campo="contactField", field="dato", operador="exists")
+        wf.otherwise(r, nombre)
+        return wf.a_dict()
+
+    def test_else_rebautizado_o_ausente_solo_avisa(self):
+        self.assertEqual(validar(self.rama()), ([], []))
+        errores, avisos = validar(self.rama("Otro nombre"))
+        self.assertEqual((errores, len(avisos)), ([], 1))
+        d = self.rama()
+        ultima = d["workflow"][-1]
+        ultima["data"]["conditions"] = {"$and": [{"category": "contactField", "field": "dato",
+                                                  "operator": "doesNotExist", "value": None}]}
+        errores, avisos = validar(d)
+        self.assertEqual((errores, len(avisos)), ([], 1))
+
+
 class Archivos(unittest.TestCase):
     def test_la_plantilla_es_valida_y_el_validador_detecta_lo_roto(self):
         datos = json.loads((RAIZ / "plantillas/minima.json").read_text(encoding="utf-8"))

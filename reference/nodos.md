@@ -184,7 +184,7 @@ Nombres canónicos observados para los conectores (campo `name`) — la UI los g
 ### 2.5 Rama "Else" del branch
 
 - Se representa con `"conditions": null` (JSON `null`, no `{}` ni `[]`). **[OBS]**
-- Cada `branch` tiene **exactamente uno**. 58/58. **[OBS]**
+- Cada `branch` tiene **exactamente uno**. 58/58. **[OBS]** Y se llama `Else` (ANEXO 2).
 - Su **posición dentro de `data.connectors` NO es fija**: en 29/58 branches el Else es el último
   elemento, en los otros 29 aparece en índice 0, 1 o 2. → El motor **no** usa la posición del array
   para decidir el Else; lo identifica por `conditions === null`. **[INF]**
@@ -216,7 +216,7 @@ Estos tres **cierran la rama**. **[OBS]**
 
 ## 3. Catálogo COMPLETO de tipos de step
 
-21 tipos distintos en el corpus. Frecuencias:
+21 tipos distintos en el primer corpus; el 22, `sendConversionsApiEvent`, está en el ANEXO 2. Frecuencias:
 
 | `type` | n | ¿conector? |
 |---|---:|---|
@@ -505,8 +505,8 @@ conditions := null                                  // rama Else
 | `contactTag` | 4 | `null` | `array<int>` (tag IDs) |
 | `lastOutgoingMessage` | 1 | `""` | `str` |
 
-**[NO-OBS]** pero existentes en el producto: `assignee`, `conversation`, `lifecycle`, `contactLanguage`,
-`comment`, etc. No inventar.
+**[NO-OBS]** pero existentes en el producto: `assignee`, `conversation`, `contactLanguage`, `comment`, etc. No
+inventar. `lifecycle`, `assigneeStatus` y `lastOutgoingMessageSource` están en el ANEXO 2.
 
 **`operator` observados** y con qué categoría se combinan:
 
@@ -624,7 +624,7 @@ lo ignora o lo recalcula. `connectedToWorkflows` conviene emitirlo consistente.
 
 | Campo | Tipo | Valores observados |
 |---|---|---|
-| `data.action` | `str` | **solo `"addTag"`** (14/14). **[INF]** `"removeTag"` existe pero **[NO-OBS]** |
+| `data.action` | `str` | `"addTag"` y `"removeTag"` (este, en el ANEXO 2) **[OBS]** |
 | `data.value` | `array<int>` | **IDs numéricos de tag**, no nombres. Siempre 1 elemento en el corpus. Los IDs vistos van de 5 a 7 dígitos |
 
 ⚠️ **Los tags se referencian por ID numérico global de la cuenta.** Hay que resolverlos vía API antes de
@@ -1039,7 +1039,8 @@ Namespaces observados y su frecuencia:
 | `addGoogleSheetRow.data.rowValues[]` | sí (el uso más denso) |
 | `httpRequest.data.body` | sí |
 | `closeConversation.data.summary` | sí |
-| `updateContactField.data.contactFieldValue` | **[INF]** — soportado, no observado con `{{}}` en el corpus |
+| `updateContactField.data.contactFieldValue` | sí (varias variables en un mismo valor) |
+| `sendConversionsApiEvent.data.payload.*` | sí |
 | `httpRequest.data.url` | **[INF]** — no observado con `{{}}` |
 | `branchConnector` … `value` | **[NO-OBS]** — nunca se vio `{{}}` dentro de una condición |
 
@@ -1632,12 +1633,11 @@ la UI de respond.io, exportar el workflow y comparar.
    importante** si se quiere consumir APIs desde el workflow.
 3. **`httpRequest.data.saveResponse.variable`** — nunca poblado.
 4. **Autenticación en `httpRequest`** — no hay campo dedicado; presumiblemente vía `headers`.
-5. **`status: "draft"`** — solo se vio `"published"`.
-6. **Tipos de trigger no observados**: `messageReceived`, `conversationClosed`, `contactCreated`,
-   `contactTagAdded`, `webhook`, etc.
+5. ~~**`status: "draft"`**~~ — cerrado en el ANEXO 2.
+6. **Tipos de trigger no observados**: `messageReceived`, `contactCreated`, `contactTagAdded`, etc.
 7. **`assignTo.assignTo`** distinto de `"specificUser"` (equipo, unassign, round-robin de equipo) y la
    forma de `teamId` / `onlyUsersContactsLess` cuando no son `null`.
-8. **`updateContactTag.action: "removeTag"`** — inferido por simetría, no observado.
+8. ~~**`updateContactTag.action: "removeTag"`**~~ — cerrado en el ANEXO 2.
 9. **Step de abrir conversación** (`openConversation` o similar) — no aparece.
 10. **Tipos de `askQuestion.question.type`** más allá de `text`/`multiple`/`number` (email, phone, date,
     rating, file, website) y sus reglas de validación.
@@ -1723,7 +1723,7 @@ La primera pasada solo vio `"published"` y supuso que el otro era `"draft"`. En
 este corpus aparece **`"stopped"`** en 6 de 7 archivos. Es el estado de un workflow
 despublicado que sí existió: distinto de un borrador que nunca se publicó.
 
-Valores confirmados: `published`, `stopped`. `draft` sigue **[NO-OBS]**.
+Valores confirmados: `published`, `stopped` y `draft` (ANEXO 2).
 
 ## Triggers: dos formas más
 
@@ -1877,3 +1877,96 @@ wf.mensaje("Ya estás con {{$assignee.firstname}}.", padre=exito)
 
 `{{$assignee.firstname}}` funciona **después** del `assignTo`, colgando del
 conector de éxito: es la persona que acaba de recibir el caso.
+
+---
+
+# ANEXO 2 — Diciembre de 2026
+
+Añadido tras revisar 29 exports (1.387 pasos; algunos ya estaban en el primer corpus). IDs inventados.
+
+## `sendConversionsApiEvent` — avisarle a Meta (Conversions API)  **[OBS]**
+
+```json
+{"id": "c4d5e6", "parentId": "a1b2c3", "type": "sendConversionsApiEvent",
+ "name": "Send Conversions API Event #1",
+ "data": {
+   "botIntegrationId": 40001,
+   "businessId": "100000000000001",
+   "datasets": {
+     "whatsapp":  {"id": "200000000000001", "datasetId": "300000000000001", "name": "WhatsApp principal"},
+     "facebook":  {"id": "200000000000002", "datasetId": "300000000000002", "name": "Mi página"},
+     "instagram": {"id": "200000000000003", "datasetId": "300000000000003", "igId": 50000001, "name": "Mi Instagram"}
+   },
+   "event": {"name": "LeadSubmitted", "currency": "GTQ", "value": ""},
+   "payload": {
+     "email": "{{$contact.email}}", "phoneNumber": "{{$contact.phone}}",
+     "firstName": "{{$contact.firstname}}", "lastName": "{{$contact.lastname}}",
+     "country": "{{$contact.country}}",
+     "gender": null, "dob": null, "state": null, "city": null, "zipCode": null
+   },
+   "connectors": []
+ }}
+```
+
+| Campo | Notas |
+|---|---|
+| `botIntegrationId` / `businessId` | La cuenta de Meta Business conectada y su portafolio. Propios de cada espacio |
+| `datasets.*` | Al menos uno; el que no se usa va en `null`. Solo salen en la interfaz los que ya tienen un conjunto de datos (dataset) ligado en Meta |
+| `event.name` | En la interfaz «Lead generated» → **`"LeadSubmitted"`**; «Purchase» → `"Purchase"` |
+| `event.currency` / `value` | `value` es **string** (`"500"`). Con `LeadSubmitted` quedan de sobra (`"GTQ"` y `""`) y no estorban |
+| `payload` | Las 10 claves siempre; `null` en las que no se mandan. Al menos una con dato |
+| `connectors` | Siempre `[]`: no tiene ramas de éxito ni de error |
+
+Reglas de la ayuda oficial que cambian el diseño:
+
+- **En WhatsApp solo cuentan los chats que entraron por un anuncio**, dentro de los **7 días** del clic y
+  con **un evento por clic**. La ayuda no aclara si es uno en total o uno de cada tipo. Mientras no se
+  compruebe, dos flujos que avisen de la misma persona (uno al cotizar y otro al vender) se pueden estorbar.
+- **`Purchase` con monto fijo miente.** Todas las ventas llegan con el mismo valor y el retorno que
+  muestra Meta deja de servir. Usa el monto real de un campo, o `LeadSubmitted`, que no lleva monto.
+- Cuantos más datos del `payload`, mejor reconoce Meta a la persona. Eso es **coincidencia**, no
+  deduplicación. Son datos personales que salen a un tercero: que lo decida el dueño de la cuenta.
+- El paso trae su propia prueba (**Data source** + **Test ID** de Meta Events Manager → Test Events).
+  Esos dos campos no se exportan y no hacen falta para guardar.
+- Que el flujo esté publicado no prueba que Meta reciba algo. Eso se ve en Meta Events Manager.
+
+## El Else tiene que llamarse `Else`
+
+En los 78 branches con Else de los exports revisados, ese conector se llama **siempre `Else`**.
+Un import con el Else rebautizado se abrió como una rama normal, sin condición y marcada en rojo: hubo que
+ponerle una condición a mano. **[OBS, 1 caso]** Ponle el nombre descriptivo al paso que cuelga del Else.
+
+## Un `branch` sin Else sí se puede publicar
+
+Del mismo caso: con las dos ramas con condición (`doesNotExist` y `exists`) y ningún `conditions: null`,
+respond.io lo dejó publicar. **[OBS, 1 caso]** Si ninguna rama cuadra, ese contacto no sigue; por eso el
+constructor siempre pide el Else y el validador solo avisa.
+
+## `status`: los tres valores
+
+| `status` | `publishedAt` / `publishedBy` | Qué es |
+|---|---|---|
+| `draft` | `null` / `null` | Nunca se ha publicado **[OBS, 4 de 4]** |
+| `published` | con valor | Está activo |
+| `stopped` | con valor | Se publicó y se detuvo |
+
+Sirve para auditar: exporta el flujo y mira `status` antes de afirmar que «está apagado». El `status` del
+archivo no publica nada al importar: el flujo entra como borrador **[OBS, 2 imports]**.
+
+## `updateContactTag` con `removeTag`  **[OBS]**
+
+Misma forma que `addTag`: `{"action": "removeTag", "value": [50001]}`. `value` admite varios IDs (se vio
+con 3).
+
+## Condiciones: tres categorías más  **[OBS]**
+
+```json
+{"category": "lifecycle", "field": "", "operator": "isEqualTo", "value": 1000001}
+{"category": "assigneeStatus", "field": null, "operator": "doesNotExist", "value": null}
+{"category": "lastOutgoingMessageSource", "field": "", "operator": "isEqualTo", "value": "ai_agent"}
+```
+
+- `lifecycle`: `value` es el ID numérico de la etapa.
+- `assigneeStatus` + `doesNotExist` = el contacto no tiene a nadie asignado.
+- `lastOutgoingMessageSource`: `ai_agent` y `workflow`.
+- `contactField` también admite `exists`, con `value: null`.
